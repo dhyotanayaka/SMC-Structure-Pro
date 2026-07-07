@@ -1,0 +1,8 @@
+//@version=6
+indicator("SMC Structure Pro", overlay=true, max_lines_count=500, max_labels_count=500)
+
+// ==========================================================
+// SMC Structure Pro
+// Version : 0.1
+// Author  : Dhyota + ChatGPT
+// ==========================================================
