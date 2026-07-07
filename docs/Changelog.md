@@ -1,5 +1,8 @@
 # Changelog
 
-## v0.1
+## v0.1 Alpha
 
-- Initial Project Created
+- Repository initialized
+- Rules documented
+- Architecture documented
+- Development roadmap created
