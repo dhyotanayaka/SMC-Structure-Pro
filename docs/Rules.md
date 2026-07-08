@@ -220,3 +220,179 @@ Seluruh keputusan trading harus berasal dari Rules.md.
 Implementasi Pine Script tidak boleh menambahkan interpretasi baru.
 
 Jika terjadi konflik antara kode dan Rules.md, maka Rules.md dianggap benar.
+
+---
+
+# 2. Architecture
+
+## 2.1 Overview
+
+SMC Structure Pro dibangun menggunakan arsitektur modular.
+
+Setiap engine memiliki satu tanggung jawab (Single Responsibility Principle) dan hanya dapat berinteraksi melalui Runtime serta struktur data yang telah ditentukan.
+
+Tidak ada engine yang boleh mengakses atau mengubah data internal engine lain secara langsung.
+
+---
+
+## 2.2 Architecture Layers
+
+Layer 1 — Foundation
+
+Berisi:
+
+- Constants
+- Inputs
+- Enums
+- Types
+- Utilities
+
+Layer ini tidak memiliki dependency terhadap engine lain.
+
+---
+
+Layer 2 — Core Infrastructure
+
+Berisi:
+
+- Runtime
+- Object Pool
+- Drawing Manager
+- State Machine
+
+Layer ini menyediakan layanan untuk seluruh engine.
+
+---
+
+Layer 3 — Market Engine
+
+Berisi:
+
+- Swing Candidate
+- Swing Detection
+- Swing Validation
+- Swing Confirmation
+- Trend Engine
+
+Layer ini hanya bertanggung jawab membentuk struktur dasar market.
+
+---
+
+Layer 4 — Structure Engine
+
+Berisi:
+
+- IDM Engine
+- Internal BOS
+- External BOS
+- CHOCH
+
+Layer ini menggunakan hasil dari Market Engine.
+
+Layer ini tidak boleh membuat Swing baru.
+
+---
+
+Layer 5 — Presentation
+
+Berisi:
+
+- Drawing
+- Labels
+- Alerts
+
+Presentation hanya membaca data.
+
+Presentation tidak boleh mengubah Runtime.
+
+Presentation tidak boleh mengubah Market Structure.
+
+---
+
+## 2.3 Dependency Rule
+
+Dependency hanya boleh mengalir ke bawah.
+
+Foundation
+
+↓
+
+Infrastructure
+
+↓
+
+Market Engine
+
+↓
+
+Structure Engine
+
+↓
+
+Presentation
+
+Dependency terbalik tidak diperbolehkan.
+
+---
+
+## 2.4 Runtime Ownership
+
+Seluruh state global disimpan pada Runtime.
+
+Engine tidak boleh menyimpan state global sendiri.
+
+Runtime menjadi satu-satunya Source of Truth selama indikator berjalan.
+
+---
+
+## 2.5 Engine Communication
+
+Komunikasi antar engine dilakukan melalui:
+
+- RuntimeContext
+- SwingPoint
+- StructurePoint
+- DrawObject
+
+Engine tidak boleh memanggil engine lain untuk mengubah state secara langsung.
+
+---
+
+## 2.6 Drawing Policy
+
+Engine market structure tidak boleh memanggil:
+
+- line.new()
+- label.new()
+- line.delete()
+- label.delete()
+
+Semua visualisasi dilakukan melalui Drawing Manager.
+
+---
+
+## 2.7 Object Lifetime
+
+TradingView object harus dikelola menggunakan Object Pool.
+
+Engine tidak boleh membuat object visual tanpa melalui Object Pool.
+
+---
+
+## 2.8 Error Handling
+
+Apabila suatu engine gagal menghasilkan data valid:
+
+- Runtime tetap dipertahankan.
+- Engine lain tidak boleh crash.
+- Engine cukup mengembalikan state "tidak valid".
+
+Tidak boleh melakukan reset global tanpa aturan yang jelas.
+
+---
+
+## 2.9 Future Compatibility
+
+Seluruh arsitektur harus dapat dipindahkan ke MQL5 tanpa mengubah algoritma inti.
+
+Perubahan hanya diperbolehkan pada lapisan Presentation dan API Trading Platform.
