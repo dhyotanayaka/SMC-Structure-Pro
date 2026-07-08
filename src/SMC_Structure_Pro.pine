@@ -1,8 +1,324 @@
 //@version=6
-indicator("SMC Structure Pro", overlay=true, max_lines_count=500, max_labels_count=500)
 
-// ==========================================================
+//=============================================================================
 // SMC Structure Pro
-// Version : 0.1
-// Author  : Dhyota + ChatGPT
-// ==========================================================
+// SECTION 01 - Metadata
+//=============================================================================
+//
+// Project      : SMC Structure Pro
+// Repository   : SMC-Structure-Pro
+// Version      : 0.1.0-dev
+// Commit       : Commit 01
+//
+// Target:
+// TradingView Indicator (Pine Script v6)
+//
+// Market:
+// XAUUSD
+//
+// Supported Timeframes:
+// M1
+// M5
+// M15
+// M30
+// H1
+// H4
+//
+// Architecture:
+// - Non-Repaint
+// - High Performance
+// - Modular
+// - State Machine
+// - Ready for MQL5
+//
+// Restrictions:
+// - No ta.pivothigh()
+// - No ta.pivotlow()
+// - No ZigZag
+//
+//=============================================================================
+
+
+
+//=============================================================================
+// SECTION 02 - Indicator Declaration
+//=============================================================================
+
+indicator(
+     title = "SMC Structure Pro",
+     shorttitle = "SMC Pro",
+     overlay = true,
+     max_bars_back = 5000,
+     max_lines_count = 500,
+     max_labels_count = 500,
+     max_boxes_count = 500,
+     max_polylines_count = 100
+)
+
+
+
+//=============================================================================
+// SECTION 03 - Constants
+//=============================================================================
+
+//---------------------------------------------------------------------
+// Project
+//---------------------------------------------------------------------
+
+const string PROJECT_NAME      = "SMC Structure Pro"
+const string PROJECT_VERSION   = "0.1.0-dev"
+const string PROJECT_BUILD     = "Commit 01"
+
+const string TARGET_SYMBOL     = "XAUUSD"
+
+
+//---------------------------------------------------------------------
+// Supported Timeframes
+//---------------------------------------------------------------------
+
+const string TF_M1  = "1"
+const string TF_M5  = "5"
+const string TF_M15 = "15"
+const string TF_M30 = "30"
+const string TF_H1  = "60"
+const string TF_H4  = "240"
+
+
+//---------------------------------------------------------------------
+// Generic States
+//---------------------------------------------------------------------
+
+const int STATE_NONE      = 0
+const int STATE_IDLE      = 1
+const int STATE_WAIT      = 2
+const int STATE_ACTIVE    = 3
+const int STATE_COMPLETE  = 4
+
+
+//---------------------------------------------------------------------
+// Market Structure
+//---------------------------------------------------------------------
+
+const int STRUCTURE_UNKNOWN = 0
+const int STRUCTURE_BULLISH = 1
+const int STRUCTURE_BEARISH = -1
+const int STRUCTURE_RANGE   = 2
+
+
+//---------------------------------------------------------------------
+// Swing Types
+//---------------------------------------------------------------------
+
+const int SWING_NONE = 0
+const int SWING_HIGH = 1
+const int SWING_LOW  = -1
+
+
+//---------------------------------------------------------------------
+// Break Types
+//---------------------------------------------------------------------
+
+const int BREAK_NONE  = 0
+const int BREAK_BOS   = 1
+const int BREAK_CHOCH = 2
+const int BREAK_MSS   = 3
+
+
+//---------------------------------------------------------------------
+// Candle Direction
+//---------------------------------------------------------------------
+
+const int CANDLE_NEUTRAL = 0
+const int CANDLE_BULLISH = 1
+const int CANDLE_BEARISH = -1
+
+
+//---------------------------------------------------------------------
+// Boolean
+//---------------------------------------------------------------------
+
+const bool ENABLED  = true
+const bool DISABLED = false
+
+
+//---------------------------------------------------------------------
+// Numeric
+//---------------------------------------------------------------------
+
+const int INVALID_INDEX = -1
+
+float INVALID_PRICE = na
+
+const int MAX_HISTORY          = 5000
+const int MAX_STRUCTURE_POINTS = 1000
+const int MAX_SWINGS           = 1000
+
+const float EPSILON = 0.0000001
+
+
+//---------------------------------------------------------------------
+// Drawing Layers
+//---------------------------------------------------------------------
+
+const int DRAW_LAYER_LOW    = 0
+const int DRAW_LAYER_NORMAL = 1
+const int DRAW_LAYER_HIGH   = 2
+
+
+//---------------------------------------------------------------------
+// Reserved IDs
+//---------------------------------------------------------------------
+
+const int ID_NONE    = -1
+const int ID_INVALID = -999999
+
+
+
+//=============================================================================
+// Commit 01 Debug Visual
+//=============================================================================
+
+showDebug = input.bool(
+    defval = true,
+    title = "Show Debug Label",
+    group = "Debug"
+)
+
+var label debugLabel = na
+
+if barstate.islast and showDebug
+    if not na(debugLabel)
+        label.delete(debugLabel)
+
+    debugLabel := label.new(
+         x = bar_index,
+         y = high,
+         text = "SMC Loaded\nCommit 01",
+         style = label.style_label_down,
+         color = color.new(color.green, 0),
+         textcolor = color.white,
+         size = size.normal
+    )
+
+if barstate.islast and not showDebug
+    if not na(debugLabel)
+        label.delete(debugLabel)
+        debugLabel := na
+
+        //=============================================================================
+// SECTION 04 - Inputs & Settings
+//=============================================================================
+
+//---------------------------------------------------------------------
+// General
+//---------------------------------------------------------------------
+
+const string GROUP_GENERAL     = "General"
+const string GROUP_DEBUG       = "Debug"
+const string GROUP_DRAWING     = "Drawing"
+const string GROUP_PERFORMANCE = "Performance"
+
+
+//---------------------------------------------------------------------
+// General Settings
+//---------------------------------------------------------------------
+
+enableIndicator = input.bool(
+     defval = true,
+     title = "Enable Indicator",
+     group = GROUP_GENERAL
+)
+
+debugMode = input.bool(
+     defval = false,
+     title = "Debug Mode",
+     group = GROUP_GENERAL
+)
+
+
+//---------------------------------------------------------------------
+// Debug Settings
+//---------------------------------------------------------------------
+
+showDebugLabel = input.bool(
+     defval = true,
+     title = "Show Proof of Life Label",
+     group = GROUP_DEBUG
+)
+
+showDebugPlot = input.bool(
+     defval = false,
+     title = "Show Debug Plot",
+     group = GROUP_DEBUG
+)
+
+
+//---------------------------------------------------------------------
+// Drawing Settings
+//---------------------------------------------------------------------
+
+showLabels = input.bool(
+     defval = true,
+     title = "Show Labels",
+     group = GROUP_DRAWING
+)
+
+showLines = input.bool(
+     defval = true,
+     title = "Show Lines",
+     group = GROUP_DRAWING
+)
+
+
+//---------------------------------------------------------------------
+// Performance Settings
+//---------------------------------------------------------------------
+
+maxScanBars = input.int(
+     defval = 300,
+     title = "Max Scan Bars",
+     minval = 50,
+     maxval = 10000,
+     step = 50,
+     group = GROUP_PERFORMANCE
+)
+
+maxLineObjects = input.int(
+     defval = 150,
+     title = "Max Line Objects",
+     minval = 10,
+     maxval = 500,
+     step = 10,
+     group = GROUP_PERFORMANCE
+)
+
+maxLabelObjects = input.int(
+     defval = 150,
+     title = "Max Label Objects",
+     minval = 10,
+     maxval = 500,
+     step = 10,
+     group = GROUP_PERFORMANCE
+)
+
+
+//---------------------------------------------------------------------
+// Runtime Flags
+//---------------------------------------------------------------------
+
+indicatorEnabled = enableIndicator
+
+drawingEnabled = enableIndicator and (showLabels or showLines)
+
+debugEnabled = enableIndicator and debugMode
+
+
+//---------------------------------------------------------------------
+// Optional Debug Plot
+//---------------------------------------------------------------------
+
+plot(
+     showDebugPlot ? close : na,
+     title = "Debug Plot",
+     display = display.none
+)
