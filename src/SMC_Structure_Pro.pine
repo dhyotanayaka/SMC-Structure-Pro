@@ -322,3 +322,479 @@ plot(
      title = "Debug Plot",
      display = display.none
 )
+
+//=============================================================================
+// SECTION 05 - Enums
+//=============================================================================
+
+//---------------------------------------------------------------------
+// Trend Direction
+//---------------------------------------------------------------------
+
+enum TrendDirection
+    Unknown
+    Bullish
+    Bearish
+
+
+//---------------------------------------------------------------------
+// Structure State
+//---------------------------------------------------------------------
+
+enum StructureState
+    None
+    Internal
+    External
+
+
+//---------------------------------------------------------------------
+// Swing Type
+//---------------------------------------------------------------------
+
+enum SwingType
+    None
+    High
+    Low
+
+
+//---------------------------------------------------------------------
+// Break Type
+//---------------------------------------------------------------------
+
+enum BreakType
+    None
+    BOS
+    CHOCH
+    MSS
+
+
+//---------------------------------------------------------------------
+// Engine State
+//---------------------------------------------------------------------
+
+enum EngineState
+    Idle
+    Scanning
+    WaitingIDM
+    WaitingBOS
+    WaitingCHOCH
+
+
+//---------------------------------------------------------------------
+// Draw Type
+//---------------------------------------------------------------------
+
+enum DrawType
+    None
+    Solid
+    Dashed
+
+    //=============================================================================
+// SECTION 06 - Types
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Represents a confirmed swing point detected by the structure engine.
+//-----------------------------------------------------------------------------
+type SwingPoint
+    int         barIndex
+    int         time
+    float       price
+    SwingType   swingType
+    bool        valid
+
+
+//-----------------------------------------------------------------------------
+/// Represents a confirmed market structure point.
+//-----------------------------------------------------------------------------
+type StructurePoint
+    int             barIndex
+    int             time
+    float           price
+    StructureState  structureState
+    BreakType       breakType
+    bool            valid
+
+
+//-----------------------------------------------------------------------------
+/// Represents a drawable TradingView object.
+//-----------------------------------------------------------------------------
+type DrawObject
+    line        lineId
+    label       labelId
+    DrawType    drawType
+    bool        active
+
+
+//-----------------------------------------------------------------------------
+/// Stores the global runtime context used by the indicator.
+//-----------------------------------------------------------------------------
+type RuntimeContext
+    TrendDirection trend
+    EngineState    engineState
+    bool           initialized
+
+    //=============================================================================
+// SECTION 07 - Utilities
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Returns true if the candle is bullish.
+//-----------------------------------------------------------------------------
+isBullishCandle() =>
+    close > open
+
+
+//-----------------------------------------------------------------------------
+/// Returns true if the candle is bearish.
+//-----------------------------------------------------------------------------
+isBearishCandle() =>
+    close < open
+
+
+//-----------------------------------------------------------------------------
+/// Returns the highest body price of the current candle.
+//-----------------------------------------------------------------------------
+candleBodyHigh() =>
+    math.max(open, close)
+
+
+//-----------------------------------------------------------------------------
+/// Returns the lowest body price of the current candle.
+//-----------------------------------------------------------------------------
+candleBodyLow() =>
+    math.min(open, close)
+
+
+//-----------------------------------------------------------------------------
+/// Returns the body size of the current candle.
+//-----------------------------------------------------------------------------
+candleBodySize() =>
+    math.abs(close - open)
+
+
+//-----------------------------------------------------------------------------
+/// Returns the full candle range.
+//-----------------------------------------------------------------------------
+candleRange() =>
+    high - low
+
+
+//-----------------------------------------------------------------------------
+/// Returns true if the candle body closes above the specified price.
+//-----------------------------------------------------------------------------
+isBodyBreakAbove(float level) =>
+    candleBodyHigh() > level
+
+
+//-----------------------------------------------------------------------------
+/// Returns true if the candle body closes below the specified price.
+//-----------------------------------------------------------------------------
+isBodyBreakBelow(float level) =>
+    candleBodyLow() < level
+
+    //=============================================================================
+// SECTION 08 - Runtime
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Global runtime context shared across all engines.
+//-----------------------------------------------------------------------------
+var RuntimeContext gRuntime = RuntimeContext.new(
+     TrendDirection.Unknown,
+     EngineState.Idle,
+     false
+)
+
+
+//-----------------------------------------------------------------------------
+/// Current confirmed swing high.
+//-----------------------------------------------------------------------------
+var SwingPoint gCurrentSwingHigh = SwingPoint.new(
+     INVALID_INDEX,
+     0,
+     INVALID_PRICE,
+     SwingType.None,
+     false
+)
+
+
+//-----------------------------------------------------------------------------
+/// Current confirmed swing low.
+//-----------------------------------------------------------------------------
+var SwingPoint gCurrentSwingLow = SwingPoint.new(
+     INVALID_INDEX,
+     0,
+     INVALID_PRICE,
+     SwingType.None,
+     false
+)
+
+
+//-----------------------------------------------------------------------------
+/// Current confirmed market structure point.
+//-----------------------------------------------------------------------------
+var StructurePoint gCurrentStructure = StructurePoint.new(
+     INVALID_INDEX,
+     0,
+     INVALID_PRICE,
+     StructureState.None,
+     BreakType.None,
+     false
+)
+
+
+//-----------------------------------------------------------------------------
+/// Current drawing object.
+//-----------------------------------------------------------------------------
+var DrawObject gCurrentDrawObject = DrawObject.new(
+     na,
+     na,
+     DrawType.None,
+     false
+)
+
+//=============================================================================
+// SECTION 09 - Object Pool
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Global pool for TradingView line objects.
+//-----------------------------------------------------------------------------
+var array<line> gLinePool = array.new_line()
+
+
+//-----------------------------------------------------------------------------
+/// Global pool for TradingView label objects.
+//-----------------------------------------------------------------------------
+var array<label> gLabelPool = array.new_label()
+
+
+//-----------------------------------------------------------------------------
+/// Initializes the object pools.
+///
+/// Arrays are created once using `var`, therefore this function is
+/// intentionally empty and exists as a common initialization entry point.
+//-----------------------------------------------------------------------------
+initializeObjectPool() =>
+    true
+
+
+//-----------------------------------------------------------------------------
+/// Deletes every TradingView object stored in the pools and clears them.
+//-----------------------------------------------------------------------------
+clearObjectPool() =>
+
+    while array.size(gLinePool) > 0
+        line ln = array.pop(gLinePool)
+        if not na(ln)
+            line.delete(ln)
+
+    while array.size(gLabelPool) > 0
+        label lb = array.pop(gLabelPool)
+        if not na(lb)
+            label.delete(lb)
+
+            //=============================================================================
+// SECTION 10 - Drawing Manager
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Acquires a line object from the pool.
+///
+/// Returns an existing pooled object if available; otherwise creates a new one.
+//-----------------------------------------------------------------------------
+acquireLine() =>
+    line ln = na
+
+    if array.size(gLinePool) > 0
+        ln := array.pop(gLinePool)
+    else
+        ln := line.new(
+             bar_index,
+             close,
+             bar_index,
+             close,
+             xloc = xloc.bar_index,
+             extend = extend.none
+        )
+
+    ln
+
+
+//-----------------------------------------------------------------------------
+/// Acquires a label object from the pool.
+///
+/// Returns an existing pooled object if available; otherwise creates a new one.
+//-----------------------------------------------------------------------------
+acquireLabel() =>
+    label lb = na
+
+    if array.size(gLabelPool) > 0
+        lb := array.pop(gLabelPool)
+    else
+        lb := label.new(
+             bar_index,
+             close,
+             "",
+             xloc = xloc.bar_index,
+             style = label.style_none
+        )
+
+    lb
+
+
+//-----------------------------------------------------------------------------
+/// Releases a line object back into the object pool.
+//-----------------------------------------------------------------------------
+releaseLine(line ln) =>
+    if not na(ln)
+        line.set_xy1(ln, bar_index, close)
+        line.set_xy2(ln, bar_index, close)
+        line.set_color(ln, color.new(color.white, 100))
+        array.push(gLinePool, ln)
+
+
+//-----------------------------------------------------------------------------
+/// Releases a label object back into the object pool.
+//-----------------------------------------------------------------------------
+releaseLabel(label lb) =>
+    if not na(lb)
+        label.set_xy(lb, bar_index, close)
+        label.set_text(lb, "")
+        label.set_style(lb, label.style_none)
+        label.set_textcolor(lb, color.new(color.white, 100))
+        label.set_color(lb, color.new(color.white, 100))
+        array.push(gLabelPool, lb)
+
+        //=============================================================================
+// SECTION 11 - State Machine
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Initializes the engine state.
+///
+/// This function is intended to be called once during startup.
+//-----------------------------------------------------------------------------
+initializeEngine() =>
+    gRuntime.trend := TrendDirection.Unknown
+    gRuntime.engineState := EngineState.Idle
+    gRuntime.initialized := true
+
+
+//-----------------------------------------------------------------------------
+/// Resets the engine back to its default state.
+///
+/// Runtime context is preserved while returning the state machine to Idle.
+//-----------------------------------------------------------------------------
+resetEngine() =>
+    gRuntime.trend := TrendDirection.Unknown
+    gRuntime.engineState := EngineState.Idle
+
+
+//-----------------------------------------------------------------------------
+/// Updates the current engine state.
+///
+/// Parameters:
+///     newState - Target engine state.
+//-----------------------------------------------------------------------------
+updateEngineState(EngineState newState) =>
+    gRuntime.engineState := newState
+
+    //=============================================================================
+/ SECTION 12 - Swing Candidate Engine
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Current swing candidate.
+/// This object is used as a temporary container before any detection,
+/// validation, or confirmation logic is introduced.
+//-----------------------------------------------------------------------------
+var SwingPoint gSwingCandidate = SwingPoint.new(
+     INVALID_INDEX,
+     0,
+     INVALID_PRICE,
+     SwingType.None,
+     false
+)
+
+
+//-----------------------------------------------------------------------------
+/// Creates a new empty swing candidate.
+///
+/// The candidate is initialized with default values and returned.
+/// No detection, validation, or confirmation is performed.
+//-----------------------------------------------------------------------------
+createSwingCandidate() =>
+    SwingPoint candidate = SwingPoint.new(
+         INVALID_INDEX,
+         0,
+         INVALID_PRICE,
+         SwingType.None,
+         false
+    )
+
+    candidate
+
+
+//-----------------------------------------------------------------------------
+/// Clears the current swing candidate.
+///
+/// Resets the candidate back to its default state.
+/// No runtime logic or market structure processing is performed.
+//-----------------------------------------------------------------------------
+clearSwingCandidate() =>
+    gSwingCandidate.barIndex := INVALID_INDEX
+    gSwingCandidate.time := 0
+    gSwingCandidate.price := INVALID_PRICE
+    gSwingCandidate.swingType := SwingType.None
+    gSwingCandidate.valid := false
+
+   //=============================================================================
+// SECTION 13 - Swing Detection Engine
+//=============================================================================
+
+//-----------------------------------------------------------------------------
+/// Represents the result of a candle scanning operation.
+///
+/// This type only identifies which candle should be processed by the next
+/// stage of the engine. It does not contain any market structure data.
+//-----------------------------------------------------------------------------
+type ScanResult
+    int  barIndex
+    int  offset
+    int  time
+    bool found
+
+
+//-----------------------------------------------------------------------------
+/// Scans the configured history window and returns the next candle eligible
+/// for swing processing.
+///
+/// This function DOES NOT:
+/// - create or modify SwingPoint
+/// - assign candidate price
+/// - assign candidate swing type
+/// - assign candidate validity
+/// - modify Runtime
+/// - perform validation
+/// - perform confirmation
+/// - determine Swing High / Swing Low
+//-----------------------------------------------------------------------------
+scanSwingCandidate() =>
+    ScanResult result = ScanResult.new(
+         INVALID_INDEX,
+         INVALID_INDEX,
+         0,
+         false
+    )
+
+    int barsToScan = math.min(maxScanBars, bar_index + 1)
+
+    if barsToScan > 0
+        result.barIndex := bar_index
+        result.offset := 0
+        result.time := time
+        result.found := true
+
+    result

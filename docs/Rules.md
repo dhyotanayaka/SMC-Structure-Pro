@@ -1,170 +1,222 @@
 # SMC Structure Pro
 
-Version: 0.1 Alpha
-
-Author:
-- Dhyota Nayaka
-- OpenAI ChatGPT
+Version: 1.0 Draft
 
 ---
 
-# PROJECT PURPOSE
+# 1. Project Overview
 
-SMC Structure Pro is a custom Smart Money Concept market structure indicator based on a proprietary BOS-IDM validation model.
+## 1.1 Purpose
 
-This indicator does NOT use TradingView pivot functions.
+SMC Structure Pro adalah indikator TradingView berbasis Pine Script v6 yang dirancang untuk mendeteksi struktur pasar menggunakan pendekatan Smart Money Concepts (SMC).
 
-All structures are calculated using a custom Structure Engine.
-
----
-
-# MARKET STRUCTURE
-
-Two market structures exist:
-
-- Bullish
-- Bearish
-
-Only one structure can be active at a time.
+Seluruh engine dibangun secara modular agar dapat dikonversi ke Expert Advisor MQL5 tanpa mengubah algoritma inti.
 
 ---
 
-# BULLISH STRUCTURE
+## 1.2 Design Goals
 
-## IDM (Inducement)
+Project harus memenuhi seluruh persyaratan berikut.
 
-Definition
-
-The latest Higher Low (HL) before price creates a new Higher High (HH).
-
-Rules
-
-- Only one IDM is active.
-- IDM always moves to the newest HL.
-- IDM uses Body Close validation.
-- Wick is ignored.
-- IDM is displayed using a dashed line.
+- Non-Repaint
+- High Performance
+- Modular Architecture
+- Enterprise Coding Standard
+- Object Pooling
+- State Machine
+- Ready for MQL5 Conversion
+- Easy Maintenance
+- Deterministic Logic
 
 ---
 
-## Internal BOS
+## 1.3 Supported Market
 
-Definition
-
-Price breaks the nearest High while the previous IDM has NOT yet been taken using a candle body.
-
-Rules
-
-- Trend remains Bullish.
-- External structure does not change.
-- IDM moves to the newest HL.
-- Internal BOS is displayed using a dashed line.
+XAUUSD
 
 ---
 
-## External BOS
+## 1.4 Supported Timeframes
 
-Definition
-
-External BOS is valid only if:
-
-1. Price closes beyond the active IDM using candle BODY.
-2. Price later closes beyond the Valid Swing High using candle BODY.
-
-Rules
-
-- Trend remains Bullish.
-- Internal BOS history is cleared.
-- New Valid Swing Low is created.
-- New structure starts.
-- External BOS uses a solid line.
+- M1
+- M5
+- M15
+- M30
+- H1
+- H4
 
 ---
 
-## Valid Swing High
+## 1.5 Unsupported Features
 
-Definition
+Engine tidak boleh menggunakan:
 
-A Swing High becomes VALID only after its IDM has been taken using candle BODY.
-
-Rules
-
-- Wick break is ignored.
-- Body Close is mandatory.
+- ta.pivothigh()
+- ta.pivotlow()
+- ZigZag
+- Repainting Algorithm
 
 ---
 
-## Valid Swing Low
+## 1.6 Core Philosophy
 
-Definition
+Project ini TIDAK menggunakan Pivot sebagai dasar Market Structure.
 
-Lowest point formed after a valid External BOS.
+Market Structure adalah sumber utama.
 
-Rules
+Swing merupakan hasil dari Market Structure.
 
-- Remains valid until CHOCH.
+Bukan sebaliknya.
 
----
+Hubungan engine:
 
-# BEARISH CHOCH
+Market Structure
 
-Definition
+↓
 
-A Bullish Trend changes into Bearish when a Valid Swing Low is broken using candle BODY.
+Swing Validation
 
-Rules
+↓
 
-- CHOCH uses a solid line.
-- Clear every Bullish Structure.
-- Initialize Bearish Structure Engine.
+Trend
 
----
-
-# DRAWING RULES
-
-External BOS
-- Solid Line
-
-Internal BOS
-- Dashed Line
+↓
 
 IDM
-- Dashed Line
+
+↓
+
+BOS
+
+↓
 
 CHOCH
-- Solid Line
 
-Swing High
-- Solid Line
+Dengan demikian Swing tidak pernah ditentukan hanya karena bentuk candle.
 
-Swing Low
-- Solid Line
-
-All lines automatically stop once invalidated.
+Swing menjadi valid hanya jika memenuhi aturan Market Structure.
 
 ---
 
-# RESET RULES
+## 1.7 Project Layers
 
-Whenever a new External BOS appears:
+Project dibagi menjadi lima layer utama.
 
-- Delete previous Internal BOS.
-- Delete previous IDM.
-- Start a new Bullish Structure.
+Layer 1
 
-Whenever CHOCH appears:
+Foundation
 
-- Delete every Bullish object.
-- Initialize Bearish Structure.
+Berisi:
+
+- Constants
+- Inputs
+- Types
+- Runtime
+- Utilities
+
+Layer 2
+
+Infrastructure
+
+Berisi:
+
+- Object Pool
+- Drawing Manager
+- State Machine
+
+Layer 3
+
+Market Engine
+
+Berisi:
+
+- Swing
+- Trend
+- IDM
+
+Layer 4
+
+Structure Engine
+
+Berisi:
+
+- Internal BOS
+- External BOS
+- CHOCH
+
+Layer 5
+
+Presentation
+
+Berisi:
+
+- Line
+- Label
+- Alert
+- Visualization
 
 ---
 
-# FUTURE MODULES
+## 1.8 Engine Dependency
 
-- Liquidity Sweep
-- Auto Fibonacci
-- Entry Engine
-- Risk Management
-- Session Filter
-- Alert System
-- MT5 EA Compatibility
+Foundation
+
+↓
+
+Infrastructure
+
+↓
+
+Market Engine
+
+↓
+
+Structure Engine
+
+↓
+
+Presentation
+
+Dependency tidak boleh dibalik.
+
+Presentation tidak boleh mempengaruhi Structure.
+
+Structure tidak boleh mempengaruhi Market Engine.
+
+Market Engine tidak boleh mempengaruhi Foundation.
+
+---
+
+## 1.9 Single Responsibility Principle
+
+Setiap engine hanya memiliki satu tanggung jawab.
+
+Swing Engine
+
+Hanya mengelola Swing.
+
+Trend Engine
+
+Hanya mengelola Trend.
+
+Drawing Manager
+
+Hanya menggambar object.
+
+Runtime
+
+Hanya menyimpan state.
+
+Utilities
+
+Hanya menyediakan helper function.
+
+---
+
+## 1.10 Source of Truth
+
+Seluruh keputusan trading harus berasal dari Rules.md.
+
+Implementasi Pine Script tidak boleh menambahkan interpretasi baru.
+
+Jika terjadi konflik antara kode dan Rules.md, maka Rules.md dianggap benar.
