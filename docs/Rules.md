@@ -396,3 +396,153 @@ Tidak boleh melakukan reset global tanpa aturan yang jelas.
 Seluruh arsitektur harus dapat dipindahkan ke MQL5 tanpa mengubah algoritma inti.
 
 Perubahan hanya diperbolehkan pada lapisan Presentation dan API Trading Platform.
+
+---
+
+# 3. Engine Lifecycle
+
+## 3.1 Purpose
+
+Seluruh engine dalam SMC Structure Pro harus mengikuti lifecycle yang sama.
+
+Tujuannya adalah:
+
+- konsisten
+- modular
+- mudah diuji
+- mudah dikonversi ke MQL5
+
+Setiap engine hanya boleh memiliki tiga fase utama:
+
+- Initialize
+- Update
+- Reset
+
+---
+
+## 3.2 Engine Lifecycle
+
+Semua engine wajib mengikuti pola berikut.
+
+Initialize
+
+↓
+
+Update
+
+↓
+
+Reset (jika diperlukan)
+
+Initialize hanya dipanggil satu kali ketika indikator pertama kali berjalan.
+
+Update dipanggil setiap candle baru.
+
+Reset hanya dipanggil apabila aturan bisnis mengharuskannya.
+
+Engine tidak boleh melakukan reset sendiri tanpa aturan yang didefinisikan pada Rules.md.
+
+---
+
+## 3.3 Initialize Phase
+
+Initialize bertanggung jawab untuk:
+
+- membuat object runtime
+- menginisialisasi state
+- menyiapkan object pool
+- menyiapkan drawing manager
+
+Initialize tidak boleh:
+
+- mendeteksi swing
+- menghitung trend
+- membuat BOS
+- membuat CHOCH
+
+---
+
+## 3.4 Update Phase
+
+Update merupakan fase utama.
+
+Setiap candle baru akan menjalankan seluruh engine secara berurutan.
+
+Urutan eksekusi adalah:
+
+1. Runtime
+2. Swing Candidate
+3. Swing Detection
+4. Swing Validation
+5. Swing Confirmation
+6. Trend Engine
+7. IDM Engine
+8. Internal BOS
+9. External BOS
+10. CHOCH Engine
+11. Drawing Manager
+
+Urutan ini tidak boleh diubah tanpa perubahan pada Rules.md.
+
+---
+
+## 3.5 Reset Phase
+
+Reset hanya boleh dilakukan apabila:
+
+- terjadi perubahan struktur yang mengharuskan engine dibangun ulang
+- aturan bisnis secara eksplisit meminta reset
+
+Reset tidak boleh menghapus histori yang masih dibutuhkan engine lain.
+
+---
+
+## 3.6 Runtime Update
+
+Runtime menjadi satu-satunya sumber state global.
+
+Seluruh engine hanya boleh membaca dan memperbarui Runtime melalui fungsi yang telah ditentukan.
+
+Engine tidak boleh membuat global state sendiri.
+
+---
+
+## 3.7 Engine Isolation
+
+Setiap engine harus independen.
+
+Contoh:
+
+Swing Engine tidak boleh menggambar line.
+
+Drawing Manager tidak boleh menentukan Swing.
+
+Trend Engine tidak boleh membuat BOS.
+
+IDM Engine tidak boleh mengubah Swing.
+
+Setiap engine hanya mengerjakan satu tanggung jawab.
+
+---
+
+## 3.8 Failure Policy
+
+Apabila suatu engine gagal menghasilkan output yang valid:
+
+- engine mengembalikan status gagal
+- runtime tetap berjalan
+- engine berikutnya tetap dieksekusi apabila memungkinkan
+
+Indikator tidak boleh berhenti hanya karena satu engine gagal.
+
+---
+
+## 3.9 Future Extension
+
+Seluruh engine baru yang ditambahkan pada masa depan wajib mengikuti lifecycle yang sama:
+
+- initialize()
+- update()
+- reset()
+
+Dengan demikian seluruh arsitektur tetap konsisten sepanjang umur proyek.
